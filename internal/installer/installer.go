@@ -80,14 +80,17 @@ import (
 // accelerate 1.15.0). Needs Python >= 3.11 — see minPyMinor. Same images as
 // v0.6.1 on every image backend but Lumina 2 (Gemma 2 runs with eager attention).
 //
-// Pinned to the imference-engine release v0.7.0.
-const EngineTarball = "imference-engine[" + EngineExtras + "] @ https://github.com/Publikey/imference-engine/archive/refs/tags/v0.7.0.tar.gz"
+// v0.8.0: MOSS-Image (backend moss-image), with per-card build selection like
+// the other engine-managed models, and int8 / fp8 single files for the rest.
+//
+// Pinned to the imference-engine release v0.8.0.
+const EngineTarball = "imference-engine[" + EngineExtras + "] @ https://github.com/Publikey/imference-engine/archive/refs/tags/v0.8.0.tar.gz"
 
 // EngineExtras is the extras list installed with the engine: the eight image
 // backends, the Qwen-Image-Edit GGUF lite build (gguf + bitsandbytes for its
 // NF4 encoder) and the editing tools. Shared by the tarball spec and the editable
 // IMFERENCE_ENGINE_SOURCE install so both resolve the same dependency set.
-const EngineExtras = "sdxl,sd15,zimage,flux,chroma,qwenimage,qwenimage-edit,anima,krea2,flux2-klein,ernie-image,lumina2,longcat,tools"
+const EngineExtras = "sdxl,sd15,zimage,flux,chroma,qwenimage,qwenimage-edit,anima,krea2,flux2-klein,ernie-image,lumina2,longcat,moss-image,tools"
 
 // EngineSourceEnvVar lets a developer point the installer at a local
 // imference-engine checkout instead of the GitHub tarball. Set to an absolute

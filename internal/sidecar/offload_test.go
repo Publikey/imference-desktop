@@ -64,3 +64,16 @@ func TestEditBackendIsHeavyGGUF(t *testing.T) {
 		t.Fatalf("residency GiB: edit=%v", r)
 	}
 }
+
+func TestMossImageThresholdsFollowTheEngineTiers(t *testing.T) {
+	// The engine's measured tiers for the int8 file held in fp8: resident from
+	// 20 GiB (24 GB cards), model offload from 11 GiB (12-16 GB cards), group
+	// offload below (8 GB cards). A file the desktop downloads itself gets the
+	// same modes as the engine-managed "auto" row.
+	if r := heavyResidencyGiB["moss-image"]; r != 20 {
+		t.Fatalf("residency GiB = %v, want 20", r)
+	}
+	if m := heavyModuleGiB["moss-image"]; m != 11 {
+		t.Fatalf("module GiB = %v, want 11", m)
+	}
+}

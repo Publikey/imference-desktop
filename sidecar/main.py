@@ -78,6 +78,7 @@ _BUILD_PACKAGES = {
     "qwenimage": "qwenimage",
     "longcat": "longcat",
     "longcat-edit": "longcat",
+    "moss-image": "mossimage",
 }
 
 

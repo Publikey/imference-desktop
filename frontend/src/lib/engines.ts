@@ -15,6 +15,7 @@ export const ENGINE_LABEL: Record<string, string> = {
   "ernie-image": "ERNIE-Image",
   lumina2: "Lumina-Image 2.0",
   "longcat-edit": "LongCat-Image-Edit",
+  "moss-image": "MOSS-Image",
   wan: "WAN Video",
 };
 

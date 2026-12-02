@@ -427,6 +427,8 @@ func normalizeEngine(imEngine string) string {
 		return "lumina2"
 	case "longcat-edit", "longcat_edit", "longcat-image-edit":
 		return LongCatEditBackend
+	case "moss-image", "mossimage", "moss_image":
+		return "moss-image"
 	case "wan22", "wan":
 		return "wan"
 	default:
@@ -450,6 +452,10 @@ var imageBackends = map[string]bool{
 	// Engine-managed builds (weights "auto": the engine picks and downloads the
 	// build that fits the card — see EngineWeightsAuto).
 	"flux2-klein": true, "ernie-image": true, "lumina2": true,
+	// MOSS-Image, text-to-image only. One backend for every checkpoint, like
+	// Z-Image: the 50-step model is engine-managed ("auto"), a few-step merge
+	// is a catalog row with its own file and recipe.
+	"moss-image": true,
 	// LongCat-Image-Edit: instruction editing only, like Qwen-Image-Edit.
 	LongCatEditBackend: true,
 }
@@ -640,6 +646,9 @@ func DefaultBaseModel(backend string) string {
 		return "circlestone-labs/Anima-Base-v1.0-Diffusers"
 	case "krea2":
 		return "krea/Krea-2-Turbo"
+	case "moss-image":
+		// Encoder, tokenizer and VAE are the same for SFT, Base and their merges.
+		return "OpenMOSS-Team/MOSS-Image-SFT"
 	default:
 		return ""
 	}

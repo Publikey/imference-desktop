@@ -140,11 +140,19 @@ var (
 		// leaves the transformer spilling to WDDM shared memory (the measured
 		// ~50x slowdown) — group streams it instead.
 		"zimage": 20,
+		// MOSS-Image with a file the desktop downloads (a few-step merge: int8
+		// file held in fp8 + fp8 encoder). The engine's measured tiers, on an
+		// RTX 3090 / RTX PRO 4000: 16.8 GB peak resident, 9.5 GB with model
+		// offload, 2.4 GB with group offload. The "auto" row takes its mode
+		// from the engine's own table instead (sidecar _apply_build_offload).
+		"moss-image": 20,
 	}
 	heavyModuleGiB = map[string]float64{
 		"flux": 24, "chroma": 18, "qwenimage": 42, "krea2": 14,
 		"qwenimage-edit": 13,
 		"zimage": 13,
+		// Model offload still holds the fp8 encoder (9.5 GB peak): group below.
+		"moss-image": 11,
 	}
 )
 

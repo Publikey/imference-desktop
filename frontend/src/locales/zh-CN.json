@@ -491,7 +491,11 @@
     "navWalletWeb": "钱包",
     "walletDescWeb": "使用浏览器钱包以 USDC 按次支付云端运行。",
     "navAgents": "AI 智能体",
-    "agentsDesc": "将 AI 智能体（Claude、Cursor…）连接到 Imference Desktop。"
+    "agentsDesc": "将 AI 智能体（Claude、Cursor…）连接到 Imference Desktop。",
+    "navGeneral": "通用",
+    "generalDesc": "界面语言和匿名使用上报。",
+    "usagePing": "发送匿名使用上报",
+    "usagePingHint": "应用每天一次告诉 imference.com 它正在被使用，并附带应用版本和操作系统。仅此而已：没有标识符，也不包含任何与你生成内容有关的信息。"
   },
   "storage": {
     "usageTitle": "模型缓存",

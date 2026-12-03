@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -81,7 +82,8 @@ const VISIBLE_PANES = isWeb
       .filter((p) => WEB_PANES.includes(p.id))
       .sort((a, b) => WEB_PANES.indexOf(a.id) - WEB_PANES.indexOf(b.id))
       .map((p) => (p.id === "wallet" ? { ...p, labelKey: "settings.navWalletWeb", descKey: "settings.walletDescWeb" } : p))
-  : PANES;
+  : // On desktop the language pane also holds the usage-ping switch: it is "General".
+    PANES.map((p) => (p.id === "language" ? { ...p, labelKey: "settings.navGeneral", descKey: "settings.generalDesc" } : p));
 
 // Map a deep-link section id (from the palette / payment bar) to its pane, plus
 // an optional element to scroll to once the pane is mounted.
@@ -336,26 +338,42 @@ export function SettingsDialog({ open, onOpenChange, onSaved, initialSection }: 
             {pane === "agents" && !isWeb && <AgentsPane draft={draft} setDraft={setDraft} />}
 
             {pane === "language" && (
-              <div className="ds-card grid gap-2 p-4">
-                <Label htmlFor="lang">{t("settings.language")}</Label>
-                <Select
-                  id="lang"
-                  fullWidth
-                  className="max-w-xs"
-                  value={langChoice}
-                  onChange={(v) => {
-                    setLangChoice(v);
-                    setLanguage(v);
-                  }}
-                >
-                  <option value="">{t("settings.languageSystem")}</option>
-                  {SUPPORTED_LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.label}
-                    </option>
-                  ))}
-                </Select>
-                <p className="text-muted-foreground text-xs">{t("settings.languageHint")}</p>
+              <div className="grid gap-4">
+                <div className="ds-card grid gap-2 p-4">
+                  <Label htmlFor="lang">{t("settings.language")}</Label>
+                  <Select
+                    id="lang"
+                    fullWidth
+                    className="max-w-xs"
+                    value={langChoice}
+                    onChange={(v) => {
+                      setLangChoice(v);
+                      setLanguage(v);
+                    }}
+                  >
+                    <option value="">{t("settings.languageSystem")}</option>
+                    {SUPPORTED_LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </Select>
+                  <p className="text-muted-foreground text-xs">{t("settings.languageHint")}</p>
+                </div>
+                {!isWeb && (
+                  <div className="ds-card flex items-start gap-3.5 p-4">
+                    <Checkbox
+                      id="usagePing"
+                      className="mt-0.5"
+                      checked={!draft.usagePingOff}
+                      onCheckedChange={(on) => setDraft((d) => ({ ...d, usagePingOff: !on }))}
+                    />
+                    <div className="grid min-w-0 flex-1 gap-1">
+                      <Label htmlFor="usagePing">{t("settings.usagePing")}</Label>
+                      <p className="text-muted-foreground text-xs">{t("settings.usagePingHint")}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

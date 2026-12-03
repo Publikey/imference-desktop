@@ -151,6 +151,17 @@ There is also a cloud-only **web version** of the app, as a prototype:
 [docs/web.md](docs/web.md). More about the app on
 [imference.com/desktop](https://imference.com/desktop).
 
+## Privacy
+
+Local generations never leave your computer, and the app has no account. The
+only usage data it sends is an anonymous ping: once a day, the request that
+loads the model list also carries the app version, the operating system and
+whether it is this install's first ping of the week, the month or ever. There
+is no identifier, so imference.com can count active installs but cannot
+recognize yours. Turn it off in *Settings → General* or with `DO_NOT_TRACK=1`.
+The code is in [`internal/usageping`](internal/usageping/usageping.go).
+
+
 ## Feedback
 
 This is an early public release — rough edges are expected.

@@ -497,7 +497,11 @@
     "navWalletWeb": "Wallet",
     "walletDescWeb": "Pay each cloud run in USDC from your browser wallet.",
     "navAgents": "AI agents",
-    "agentsDesc": "Connect AI agents (Claude, Cursor…) to Imference Desktop."
+    "agentsDesc": "Connect AI agents (Claude, Cursor…) to Imference Desktop.",
+    "navGeneral": "General",
+    "generalDesc": "Interface language and the anonymous usage ping.",
+    "usagePing": "Send an anonymous usage ping",
+    "usagePingHint": "Once a day the app tells imference.com that it is in use, with its version and operating system. Nothing else: no identifier, nothing about what you generate."
   },
   "storage": {
     "usageTitle": "Model cache",

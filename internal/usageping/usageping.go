@@ -5,7 +5,7 @@
 // locally. On the first fetch of a UTC day, that request carries one extra
 // header saying which periods this is the install's first ping of:
 //
-//	X-Imference-Ping: p=dwmf&v=1.4.2&os=windows&arch=amd64
+//	X-Imference-Ping: p=dwmf&v=0.8.0&os=windows&arch=amd64
 //
 // d = first of the day, w = of the ISO week, m = of the month, f = first ever.
 // The server sums those flags per day: daily, weekly and monthly active

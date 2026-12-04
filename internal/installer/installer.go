@@ -83,8 +83,13 @@ import (
 // v0.8.0: MOSS-Image (backend moss-image), with per-card build selection like
 // the other engine-managed models, and int8 / fp8 single files for the rest.
 //
-// Pinned to the imference-engine release v0.8.0.
-const EngineTarball = "imference-engine[" + EngineExtras + "] @ https://github.com/Publikey/imference-engine/archive/refs/tags/v0.8.0.tar.gz"
+// v0.8.1: a quantized MOSS-Image file (int8 / fp8) is held in int8 instead of
+// float8. Float8 storage left a grey haze over the image on some civitai
+// finetunes; int8 is the same size and as fast (6.4 s per step against 7.1 on
+// an 8 GB card with group offload).
+//
+// Pinned to the imference-engine release v0.8.1.
+const EngineTarball = "imference-engine[" + EngineExtras + "] @ https://github.com/Publikey/imference-engine/archive/refs/tags/v0.8.1.tar.gz"
 
 // EngineExtras is the extras list installed with the engine: the eight image
 // backends, the Qwen-Image-Edit GGUF lite build (gguf + bitsandbytes for its

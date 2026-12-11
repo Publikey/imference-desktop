@@ -12,6 +12,7 @@ Free · Open source · Windows & macOS
 [![Latest release](https://img.shields.io/github/v/release/Publikey/imference-desktop?label=latest&color=f59e0b)](https://github.com/Publikey/imference-desktop/releases/latest)
 [![License](https://img.shields.io/github/license/Publikey/imference-desktop)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey)](#download)
+[![Downloads](https://img.shields.io/github/downloads/Publikey/imference-desktop/total?color=22c55e)](https://github.com/Publikey/imference-desktop/releases)
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -59,7 +60,7 @@ you go from a wallet, no sign-up.
 | Platform | Download |
 |---|---|
 | **Windows** 10/11 (x64) | [**Installer**](https://github.com/Publikey/imference-desktop/releases/latest/download/imference-desktop-go-windows-amd64-installer.exe) · [Portable .exe](https://github.com/Publikey/imference-desktop/releases/latest/download/imference-desktop-go-windows-amd64.exe) |
-| **macOS** 12+ (Intel & Apple Silicon) | [**.dmg**](https://github.com/Publikey/imference-desktop/releases/latest/download/imference-desktop-go-macos-universal.dmg) |
+| **macOS** 12+ (universal build; local generation needs Apple Silicon, Intel Macs use Cloud) | [**.dmg**](https://github.com/Publikey/imference-desktop/releases/latest/download/imference-desktop-go-macos-universal.dmg) |
 | **Linux** | No prebuilt binary yet — [build from source](#build-from-source) |
 
 All versions and `checksums.txt` (SHA-256) are on the
@@ -71,6 +72,9 @@ All versions and `checksums.txt` (SHA-256) are on the
 
 1. **Download** the installer for your OS above and run it.
 2. **Open the app** and let it set up its engine: a few minutes, once.
+   Local mode uses the Python already on your machine (3.11 or newer, from
+   [python.org](https://www.python.org/downloads/) if you don't have it) and
+   builds its own isolated environment from it. You never open a terminal.
 3. **Pick a model, hit Generate.** The model downloads the first time you use
    it.
 
@@ -79,16 +83,18 @@ No GPU? Flip the switch to **Cloud** and generate on
 
 ### ⚠️ First launch
 
-The app isn't code-signed yet, so your OS shows a one-time warning. This is
-expected — here's how to get past it:
+Every release is built in the open by
+[GitHub Actions](.github/workflows/release.yml) and ships with SHA-256
+checksums. The binaries are not code-signed yet, so your OS shows a one-time
+warning:
 
 - **Windows** — SmartScreen popup → click **More info** → **Run anyway**.
 - **macOS** — right-click the app → **Open** → **Open**.
   If macOS still refuses: `xattr -cr "/Applications/Imference Desktop.app"`
 
-You can verify your download against `checksums.txt` from the release.
-The app checks for new versions at startup and shows a banner when one is
-available; code signing and silent in-app auto-update are on the roadmap.
+Verify your download against `checksums.txt` from the release. The app checks
+for new versions at startup and shows a banner when one is available. Code
+signing and silent in-app updates are on the roadmap.
 
 <a id="models"></a>
 
@@ -151,6 +157,13 @@ There is also a cloud-only **web version** of the app, as a prototype:
 [docs/web.md](docs/web.md). More about the app on
 [imference.com/desktop](https://imference.com/desktop).
 
+Coming from another tool? See how it compares in
+[ComfyUI alternatives, checked on GitHub](https://imference.com/blog/comfyui-alternatives)
+and the step-by-step guide to
+[running Stable Diffusion locally](https://imference.com/blog/run-stable-diffusion-locally).
+The MCP server that lets Claude, Cursor and other agents generate images is
+[imference-mcp](https://github.com/Publikey/Imference-mcp).
+
 ## Privacy
 
 Local generations never leave your computer, and the app has no account. The
@@ -164,7 +177,9 @@ The code is in [`internal/usageping`](internal/usageping/usageping.go).
 
 ## Feedback
 
-This is an early public release — rough edges are expected.
+Imference Desktop ships often: the
+[release notes](https://github.com/Publikey/imference-desktop/releases) list
+what changed in each version, and feedback decides what comes next.
 
 - 🐛 **Something broken?** [Open an issue](https://github.com/Publikey/imference-desktop/issues/new/choose) — it directly shapes what gets built next.
 - 💬 **A question, or not sure it's a bug?** [Discussions → Q&A](https://github.com/Publikey/imference-desktop/discussions/categories/q-a) — GPU support, install trouble, how-to.

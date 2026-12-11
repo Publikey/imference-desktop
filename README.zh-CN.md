@@ -152,7 +152,7 @@ Linux（NVIDIA CUDA / AMD ROCm）引擎本身已支持，也可以从源码构�
 
 ## 反馈
 
-这是一个早期公开版本，难免存在粗糙之处。
+Imference Desktop 更新频繁：每个版本的变更都列在[发布说明](https://github.com/Publikey/imference-desktop/releases)中，你的反馈决定接下来做什么。
 
 - 🐛 **遇到问题？**[提交 issue](https://github.com/Publikey/imference-desktop/issues/new/choose) — 它会直接影响后续开发方向。
 - 💬 **有疑问，或不确定是不是 bug？**[Discussions → Q&A](https://github.com/Publikey/imference-desktop/discussions/categories/q-a) — 显卡支持、安装问题、使用技巧。

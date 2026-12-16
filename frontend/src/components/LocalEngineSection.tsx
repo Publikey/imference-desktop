@@ -146,7 +146,7 @@ export function LocalEngineSection({ onInstallDone }: Props) {
               )
             )}
           </dd>
-          {pythonProbe && (
+          {pythonProbe?.path && (
             <>
               <dt className="text-muted-foreground">Python</dt>
               <dd className="min-w-0 truncate" title={pythonProbe.path}>
@@ -203,6 +203,14 @@ function PythonLine({ probe, err }: { probe: PythonInfo | null; err: string | nu
   }
   if (!probe) {
     return <p className="text-muted-foreground text-xs">{t("engineSection.checkingPython")}</p>;
+  }
+  // No path: the app brings its own Python and downloads it during the install.
+  if (!probe.path) {
+    return (
+      <p className="text-muted-foreground text-xs">
+        {t("engineSection.pythonBundled", { version: probe.version })}
+      </p>
+    );
   }
   return (
     <p className="text-muted-foreground text-xs">

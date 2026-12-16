@@ -391,6 +391,10 @@ const sdxlModelMinBytes = 1_000_000_000
 type Options struct {
 	// VenvDir is where the engine venv lives. Recommended: os.UserCacheDir()/imference-desktop-go/engine-venv.
 	VenvDir string
+	// PythonDir is where the app keeps its own Python (see managed_python.go),
+	// downloaded on the first install and used to build the venv. Empty = never
+	// download one: only a Python already on the machine is used.
+	PythonDir string
 	// SidecarRequirementsPath points to sidecar/requirements.txt — used in the
 	// "sidecar-deps" phase. Caller computes via the same resolver as the
 	// sidecar script path (filepath.Join(app.GetAppPath(), "sidecar", "requirements.txt")).
@@ -474,22 +478,22 @@ func (i *Installer) Install(ctx context.Context, opts Options, progress chan<- t
 	if amdWindows {
 		pySeries = rocmWindowsPythonSeries
 	}
-	pyMsg := prog("detect", "Looking for Python 3.11+ on PATH…", "install.lookingPython", nil)
-	if amdWindows {
-		pyMsg = prog("detect",
-			"Looking for Python "+rocmWindowsPythonSeries+" on PATH (required by AMD's ROCm-for-Windows torch wheels)…",
-			"install.lookingPythonAmd", map[string]string{"series": rocmWindowsPythonSeries})
+	// A Python is only needed to CREATE the venv. A healthy venv is reused as
+	// is, so a Reinstall never fails (or downloads anything) over a missing
+	// interpreter it would not have used.
+	var py types.PythonInfo
+	if venvReusable(ctx, opts.VenvDir, pySeries) {
+		i.bus.Info("installer", "venv is reusable, skipping Python lookup", map[string]any{"dir": opts.VenvDir})
+	} else {
+		var err error
+		py, err = i.acquirePython(ctx, opts.PythonDir, pySeries, emit)
+		if err != nil {
+			i.bus.Error("installer", "detect failed", map[string]any{"err": err.Error()})
+			emit(types.InstallProgress{Phase: "error", Error: err.Error(), Done: true})
+			return err
+		}
+		i.bus.Info("installer", "detect ok", map[string]any{"path": py.Path, "version": py.Version})
 	}
-	emit(pyMsg)
-	py, err := detectPythonSeries(ctx, pySeries)
-	if err != nil {
-		i.bus.Error("installer", "detect failed", map[string]any{"err": err.Error()})
-		emit(types.InstallProgress{Phase: "error", Error: err.Error(), Done: true})
-		return err
-	}
-	i.bus.Info("installer", "detect ok", map[string]any{"path": py.Path, "version": py.Version})
-	emit(prog("detect", fmt.Sprintf("Found Python %s at %s", py.Version, py.Path),
-		"install.foundPython", map[string]string{"version": py.Version, "path": py.Path}))
 
 	// ----- Phase 2: ensure venv (create if missing, reuse if healthy) -----
 	emit(prog("venv", "Checking venv at "+opts.VenvDir, "install.checkingVenv", map[string]string{"dir": opts.VenvDir}))
@@ -692,6 +696,68 @@ func (i *Installer) reinstallEngineOnly(
 		PercentEstimate: 100, Done: true,
 	})
 	return nil
+}
+
+// venvReusable reports whether ensureVenv would keep the venv at dir: its
+// Python runs, is recent enough for the engine, and is of the required series
+// when one is required ("" = any).
+func venvReusable(ctx context.Context, dir, requireSeries string) bool {
+	v := VenvPythonVersion(ctx, dir)
+	return v != "" && PythonMeetsFloor(v) &&
+		(requireSeries == "" || strings.HasPrefix(v, requireSeries+"."))
+}
+
+// acquirePython returns the interpreter the venv is built from. The app's own
+// Python comes first (pythonDir, see managed_python.go): one known version on
+// every machine. When it can't be downloaded, a Python already installed on
+// the machine is the fallback, as before.
+func (i *Installer) acquirePython(
+	ctx context.Context, pythonDir, pySeries string, emit func(types.InstallProgress),
+) (types.PythonInfo, error) {
+	var downloadErr error
+	_, supported := managedPythonFor(runtime.GOOS, runtime.GOARCH)
+	if pythonDir != "" && supported && (pySeries == "" || pySeries == ManagedPythonSeries) {
+		args := map[string]string{"version": ManagedPythonVersion}
+		msg := prog("detect", "Getting Python "+ManagedPythonVersion+" for the local engine…", "install.gettingPython", args)
+		emit(msg)
+		py, err := ensureManagedPython(ctx, nil, pythonDir, func(pct int) {
+			p := msg
+			p.PercentEstimate = pct
+			emit(p)
+		})
+		if err == nil {
+			emit(prog("detect", "Python "+py.Version+" ready", "install.pythonReady", map[string]string{"version": py.Version}))
+			return py, nil
+		}
+		if ctx.Err() != nil {
+			return types.PythonInfo{}, ctx.Err()
+		}
+		downloadErr = err
+		i.bus.Warn("installer", "bundled Python unavailable, falling back to one on this machine", map[string]any{"err": err.Error()})
+		emit(prog("detect", "Couldn't download Python, looking for one on this computer…", "install.pythonFallback", nil))
+	}
+
+	pyMsg := prog("detect", "Looking for Python 3.11+ on PATH…", "install.lookingPython", nil)
+	if pySeries != "" {
+		pyMsg = prog("detect",
+			"Looking for Python "+pySeries+" on PATH (required by AMD's ROCm-for-Windows torch wheels)…",
+			"install.lookingPythonAmd", map[string]string{"series": pySeries})
+	}
+	emit(pyMsg)
+	py, err := detectPythonSeries(ctx, pySeries)
+	if err != nil {
+		if downloadErr != nil {
+			// Both routes failed: the download is the one the user can fix
+			// without installing anything, so it leads.
+			return types.PythonInfo{}, fmt.Errorf(
+				"installer: could not download Python for the engine (%v). Check your connection and click Install again. "+
+					"No usable Python was found on this computer either: %w", downloadErr, err)
+		}
+		return types.PythonInfo{}, err
+	}
+	emit(prog("detect", fmt.Sprintf("Found Python %s at %s", py.Version, py.Path),
+		"install.foundPython", map[string]string{"version": py.Version, "path": py.Path}))
+	return py, nil
 }
 
 // ensureVenv returns (reused, error). When the venv at `dir` already has a

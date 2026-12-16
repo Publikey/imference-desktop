@@ -1866,6 +1866,12 @@ func (a *App) GetFolderSizes() types.FolderSizes {
 	if dir, err := engineVenvDir(); err == nil {
 		out.EngineBytes, _ = diskspace.DirSize(dir)
 	}
+	// The Python the venv was built from is part of the engine's footprint.
+	if dir, err := enginePythonDir(); err == nil {
+		if n, serr := diskspace.DirSize(dir); serr == nil {
+			out.EngineBytes += n
+		}
+	}
 	return out
 }
 
@@ -2656,7 +2662,14 @@ func (a *App) LogFromFrontend(level, source, message string, data any) {
 // the SettingsDialog calls this to surface "Python X.Y.Z found at …" before
 // the user even clicks Install.
 func (a *App) DetectPython() (types.PythonInfo, error) {
-	return installer.DetectPython(a.ctx)
+	// What Install will actually use: the app's own Python (already there, or
+	// downloaded during the install — then Path is empty), a system one only
+	// where the app has none to offer.
+	dir, err := enginePythonDir()
+	if err != nil {
+		return installer.DetectPython(a.ctx)
+	}
+	return installer.PythonForInstall(a.ctx, dir)
 }
 
 // GetEngineInfo reports whether the bundled-engine venv exists and looks
@@ -2675,6 +2688,10 @@ func (a *App) GetEngineInfo() types.EngineInfo {
 // finished. Only one install runs at a time — the Installer enforces this.
 func (a *App) InstallEngine() error {
 	venvDir, err := engineVenvDir()
+	if err != nil {
+		return err
+	}
+	pythonDir, err := enginePythonDir()
 	if err != nil {
 		return err
 	}
@@ -2699,6 +2716,7 @@ func (a *App) InstallEngine() error {
 		// catalog (SelectLocalModel), keyed by its im_engine backend.
 		err := a.installer.Install(a.ctx, installer.Options{
 			VenvDir:                 venvDir,
+			PythonDir:               pythonDir,
 			SidecarRequirementsPath: reqs,
 		}, progress)
 		if err != nil {
@@ -3035,6 +3053,16 @@ func resolveSidecarRequirements() (string, error) {
 // engineVenvDir is where the installer creates the bundled-engine venv.
 // Lives under UserCacheDir (= %LOCALAPPDATA% on Windows) because it's
 // regenerable cache, not roamable user config.
+// enginePythonDir is where the app keeps the Python it downloads to build the
+// engine venv, next to the venv itself.
+func enginePythonDir() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("locate UserCacheDir: %w", err)
+	}
+	return filepath.Join(cache, "imference-desktop-go", "python"), nil
+}
+
 func engineVenvDir() (string, error) {
 	cache, err := os.UserCacheDir()
 	if err != nil {

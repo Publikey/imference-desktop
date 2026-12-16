@@ -260,6 +260,12 @@ func (c *Client) ensureFunds(ctx context.Context, required *big.Int, force bool)
 // the success after the retry, or a non-402 error from the first call, or a
 // hard error from the retry.
 //
+// Two answers are never handed back as a success: a 2xx whose body is a
+// payment-required object (an x402 offer or a "Payment required" error),
+// and a 3xx to a request carrying a payment header. Such a redirect is not
+// followed, so the signed payment is sent exactly once; unpaid requests
+// follow redirects as usual.
+//
 // The request body must be re-readable: pass an *bytes.Reader (or a
 // fresh body in a GetBody hook). For convenience, DoJSON below handles
 // the common JSON-POST case.
@@ -278,11 +284,18 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	resp, err := c.HTTP.Do(req)
+	hc := c.httpClient()
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("x402: initial request: %w", err)
 	}
+	if err := refusePaidRedirect(req, resp); err != nil {
+		return nil, err
+	}
 	if resp.StatusCode != http.StatusPaymentRequired {
+		if err := refusePaymentRequiredBody(resp); err != nil {
+			return nil, err
+		}
 		return resp, nil
 	}
 	// 402 path — parse, sign, retry.
@@ -352,9 +365,17 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	retry.Header.Set(headerName, header)
 
 	logger.Info("x402", "retrying with "+headerName, map[string]any{"headerLen": len(header)})
-	resp2, err := c.HTTP.Do(retry)
+	resp2, err := hc.Do(retry)
 	if err != nil {
 		return nil, fmt.Errorf("x402: retry request: %w", err)
+	}
+	// A redirect of the paid request is not followed (the signature would be
+	// replayed to the new location) and is not a result either.
+	if err := refusePaidRedirect(retry, resp2); err != nil {
+		logger.Warn("x402", "paid request redirected, not following", map[string]any{
+			"status": resp2.StatusCode, "location": resp2.Header.Get("Location"),
+		})
+		return nil, err
 	}
 	// Settlement rejected. The pre-check ran against a cached balance (10 s), so
 	// a withdrawal in between still lands here — re-ask the chain before letting
@@ -374,11 +395,163 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 		resp2.Body.Close()
 		return nil, fmt.Errorf("x402: still 402 after payment: %s", string(body))
 	}
+	// A 2xx that is really a payment challenge means nothing was delivered:
+	// it must not reach the caller as a success.
+	if err := refusePaymentRequiredBody(resp2); err != nil {
+		logger.Warn("x402", "paid request answered 2xx with a payment-required body", map[string]any{
+			"status": resp2.StatusCode,
+		})
+		return nil, err
+	}
 	logger.Info("x402", "retry done", map[string]any{
 		"status":  resp2.StatusCode,
 		"receipt": paymentReceipt(resp2.Header),
 	})
 	return resp2, nil
+}
+
+// maxRedirects matches net/http's default redirect policy.
+const maxRedirects = 10
+
+// hasPaymentHeader reports whether h carries a signed payment, in either
+// protocol version.
+func hasPaymentHeader(h http.Header) bool {
+	return h.Get(headerPaymentSignature) != "" || h.Get(headerXPayment) != ""
+}
+
+// httpClient returns a shallow copy of c.HTTP whose redirect policy never
+// follows a redirect of a request that carries a payment header: following
+// it would send the same signed authorization again to the new location.
+// Unpaid requests keep the caller's policy (or net/http's default). The
+// caller's client itself is left untouched.
+func (c *Client) httpClient() *http.Client {
+	base := c.HTTP
+	if base == nil {
+		base = http.DefaultClient
+	}
+	hc := *base
+	next := base.CheckRedirect
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if hasPaymentHeader(req.Header) {
+			return http.ErrUseLastResponse
+		}
+		for _, v := range via {
+			if hasPaymentHeader(v.Header) {
+				return http.ErrUseLastResponse
+			}
+		}
+		if next != nil {
+			return next(req, via)
+		}
+		if len(via) >= maxRedirects {
+			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		}
+		return nil
+	}
+	return &hc
+}
+
+// refusePaidRedirect turns a 3xx answer to a paid request into an error,
+// closing the response. The redirect was not followed (see httpClient).
+func refusePaidRedirect(req *http.Request, resp *http.Response) error {
+	if resp.StatusCode < 300 || resp.StatusCode > 399 || !hasPaymentHeader(req.Header) {
+		return nil
+	}
+	resp.Body.Close()
+	return fmt.Errorf("x402: paid request was redirected (%d to %q); not resending the payment",
+		resp.StatusCode, resp.Header.Get("Location"))
+}
+
+// maxSniffBody bounds how much of a 2xx body is read to look for a
+// payment-required object. A real challenge is a few hundred bytes.
+const maxSniffBody = 64 << 10
+
+// refusePaymentRequiredBody returns an error (and closes the response) when
+// a 2xx body is a payment-required object instead of a result. Otherwise the
+// body is left readable from the start. Bodies that cannot be a JSON
+// challenge (media, streams) are not read at all.
+func refusePaymentRequiredBody(resp *http.Response) error {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 || resp.Body == nil || resp.Body == http.NoBody {
+		return nil
+	}
+	if !mayCarryChallenge(resp.Header.Get("Content-Type")) {
+		return nil
+	}
+	head, err := io.ReadAll(io.LimitReader(resp.Body, maxSniffBody+1))
+	if err != nil {
+		resp.Body.Close()
+		return fmt.Errorf("x402: read response body: %w", err)
+	}
+	if len(head) <= maxSniffBody && isPaymentRequiredBody(head) {
+		resp.Body.Close()
+		snippet := head
+		if len(snippet) > 512 {
+			snippet = snippet[:512]
+		}
+		return fmt.Errorf("x402: server answered %d with a payment-required body, not a result: %s",
+			resp.StatusCode, strings.TrimSpace(string(snippet)))
+	}
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+	return nil
+}
+
+// mayCarryChallenge reports whether a body of this content type is worth
+// inspecting: JSON, plain text, or no declared type.
+func mayCarryChallenge(contentType string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	if ct == "" {
+		return true
+	}
+	if strings.HasPrefix(ct, "text/event-stream") {
+		return false
+	}
+	return strings.Contains(ct, "json") || strings.HasPrefix(ct, "text/")
+}
+
+// isPaymentRequiredBody reports whether body is a JSON payment-required
+// object: an x402 offer (x402Version and an accepts array), or an error
+// object whose error or message reads "Payment required".
+func isPaymentRequiredBody(body []byte) bool {
+	body = bytes.TrimSpace(body)
+	if len(body) == 0 || body[0] != '{' {
+		return false
+	}
+	var probe struct {
+		X402Version json.RawMessage `json:"x402Version"`
+		Accepts     json.RawMessage `json:"accepts"`
+		Error       json.RawMessage `json:"error"`
+		Message     json.RawMessage `json:"message"`
+	}
+	if json.Unmarshal(body, &probe) != nil {
+		return false
+	}
+	accepts := bytes.TrimSpace(probe.Accepts)
+	if len(probe.X402Version) > 0 && string(probe.X402Version) != "null" && len(accepts) > 0 && accepts[0] == '[' {
+		return true
+	}
+	return saysPaymentRequired(probe.Error) || saysPaymentRequired(probe.Message)
+}
+
+// saysPaymentRequired reports whether raw is a JSON string, or an object
+// with a string message, that starts with "payment required".
+func saysPaymentRequired(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		var obj struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(raw, &obj) != nil {
+			return false
+		}
+		s = obj.Message
+	}
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(s)), "payment required")
 }
 
 // readChallenge parses a 402. A PAYMENT-REQUIRED header means v2 and only
